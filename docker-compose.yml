@@ -1,0 +1,97 @@
+version: "3.8"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: uzex_postgres
+    environment:
+      POSTGRES_DB: uzex_tender_db
+      POSTGRES_USER: uzex_user
+      POSTGRES_PASSWORD: uzex_pass
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U uzex_user -d uzex_tender_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: uzex_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  bot:
+    build: .
+    container_name: uzex_bot
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      - BOT_TOKEN=${BOT_TOKEN}
+      - ADMIN_IDS=${ADMIN_IDS}
+      - DATABASE_URL=${DATABASE_URL}
+      - REDIS_URL=${REDIS_URL}
+      - AI_PROVIDER=${AI_PROVIDER}
+      - AI_API_KEY=${AI_API_KEY}
+      - AI_MODEL=${AI_MODEL}
+      - SCRAPER_INTERVAL_MINUTES=${SCRAPER_INTERVAL_MINUTES}
+      - SCRAPER_TIMEOUT_SECONDS=${SCRAPER_TIMEOUT_SECONDS}
+      - SCRAPER_MAX_RETRIES=${SCRAPER_MAX_RETRIES}
+      - SCRAPER_RETRY_BACKOFF=${SCRAPER_RETRY_BACKOFF}
+      - NOTIFICATION_RATE_LIMIT=${NOTIFICATION_RATE_LIMIT}
+      - NOTIFICATION_MAX_RETRIES=${NOTIFICATION_MAX_RETRIES}
+      - LOG_LEVEL=${LOG_LEVEL}
+      - LOG_FILE=${LOG_FILE}
+      - ENVIRONMENT=${ENVIRONMENT}
+      - DEBUG=${DEBUG}
+    volumes:
+      - ./logs:/app/logs
+    restart: unless-stopped
+
+  worker:
+    build: .
+    container_name: uzex_worker
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      - BOT_TOKEN=${BOT_TOKEN}
+      - ADMIN_IDS=${ADMIN_IDS}
+      - DATABASE_URL=${DATABASE_URL}
+      - REDIS_URL=${REDIS_URL}
+      - AI_PROVIDER=${AI_PROVIDER}
+      - AI_API_KEY=${AI_API_KEY}
+      - AI_MODEL=${AI_MODEL}
+      - SCRAPER_INTERVAL_MINUTES=${SCRAPER_INTERVAL_MINUTES}
+      - SCRAPER_TIMEOUT_SECONDS=${SCRAPER_TIMEOUT_SECONDS}
+      - SCRAPER_MAX_RETRIES=${SCRAPER_MAX_RETRIES}
+      - SCRAPER_RETRY_BACKOFF=${SCRAPER_RETRY_BACKOFF}
+      - NOTIFICATION_RATE_LIMIT=${NOTIFICATION_RATE_LIMIT}
+      - NOTIFICATION_MAX_RETRIES=${NOTIFICATION_MAX_RETRIES}
+      - LOG_LEVEL=${LOG_LEVEL}
+      - LOG_FILE=${LOG_FILE}
+      - ENVIRONMENT=${ENVIRONMENT}
+      - DEBUG=${DEBUG}
+    volumes:
+      - ./logs:/app/logs
+    command: ["python", "-m", "app.scheduler.worker"]
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
